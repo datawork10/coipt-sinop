@@ -283,6 +283,17 @@ footer{padding-block:40px;background:var(--surface-2);border-top:4px solid;borde
 .footer-txt{font-size:.8rem;color:var(--ink-muted);line-height:1.6}
 .footer-txt strong{color:var(--ink)}
 
+/* ============ CONECTIVIDADE ============ */
+tr.row-enviar td{background:rgba(242,140,40,.13)}
+tr.row-enviar td:first-child{box-shadow:inset 4px 0 0 #F28C28}
+tr.row-enviar:hover td{background:rgba(242,140,40,.2)}
+.pill.orange{color:#9A4A00;background:#FDE3C8}
+:root[data-theme="dark"] .pill.orange{color:#F6B26B;background:#4A2A0C}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pill.orange{color:#F6B26B;background:#4A2A0C}}
+.callout{margin-top:18px;padding:14px 16px;border-radius:10px;border:1px solid #F2B47A;background:rgba(242,140,40,.10);font-size:.88rem;line-height:1.5;color:var(--ink)}
+.callout strong{color:var(--ink)}
+.toolbar label.chk{display:flex;align-items:center;gap:7px;font-size:.85rem;color:var(--ink-muted);font-weight:600}
+
 ::selection{background:var(--accent);color:#fff}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:no-preference){
@@ -311,6 +322,7 @@ footer{padding-block:40px;background:var(--surface-2);border-top:4px solid;borde
       <a href="#manutencao">Manutenção</a>
       <a href="#inventario">Patrimônio</a>
       <a href="#tecnologia">Tecnologia</a>
+      <a href="#conectividade">Conectividade</a>
       <a href="#seguranca">Segurança</a>
       <a href="#locacao">Locação</a>
     </div>
@@ -431,6 +443,28 @@ footer{padding-block:40px;background:var(--surface-2);border-top:4px solid;borde
     <div class="table-scroll">
       <table id="techTable">
         <thead><tr><th>Unidade escolar</th><th>Chromebooks</th><th>Gabinetes</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conectividade">
+  <div class="wrap">
+    <div class="eyebrow"><span class="dot"></span>Internet nas escolas</div>
+    <h2>Conectividade</h2>
+    <p class="intro">Contratos de internet das unidades escolares: valor mensal, vigência, velocidade de download e tipo do link. A situação é recalculada automaticamente a partir da data de vigência.</p>
+    <div class="callout"><strong>Atenção, gestores:</strong> as escolas destacadas em laranja precisam enviar à COIPT/DRE Sinop o contrato de internet vigente ou o termo aditivo de prorrogação — o documento que consta conosco está vencido, incompleto ou sem informações essenciais (vigência, velocidade ou tipo do link).</div>
+    <div class="strip" id="conKpis"></div>
+    <div class="toolbar">
+      <input type="search" id="conSearch" placeholder="Buscar por escola…">
+      <select id="conMuniFilter"><option value="">Todos os municípios</option></select>
+      <label class="chk"><input type="checkbox" id="conOnlyPending"> Só quem deve enviar contrato</label>
+      <span class="result-count" id="conCount"></span>
+    </div>
+    <div class="table-scroll">
+      <table id="conTable">
+        <thead><tr><th>Unidade escolar</th><th>Município</th><th>Valor mensal</th><th>Vigência final</th><th>Velocidade</th><th>Tipo do link</th><th>Situação</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -744,6 +778,47 @@ footer{padding-block:40px;background:var(--surface-2);border-top:4px solid;borde
         return '<tr><td>'+esc(c.escola)+'</td><td class="num">'+fmtInt(c.chromebooks)+'</td><td class="num">'+fmtInt(c.gabinetes)+'</td></tr>';
       }
     });
+  })();
+
+  /* ---------- CONECTIVIDADE ---------- */
+  (function(){
+    var sec = document.getElementById('conectividade');
+    var rows = DATA.conectividade || [];
+    if (!rows.length){ sec.style.display='none'; var a=document.querySelector('#navLinks a[href="#conectividade"]'); if(a) a.style.display='none'; return; }
+    var k = DATA.kpis['Conectividade'] || [];
+    document.getElementById('conKpis').innerHTML = k.map(function(it){
+      return '<div class="k"><div class="n tabular">'+kpiValue(it)+'</div><div class="l">'+esc(plabel(it.indicador))+'</div></div>';
+    }).join('');
+    var muni = document.getElementById('conMuniFilter');
+    Array.from(new Set(rows.map(function(r){return r.municipio;}))).sort(function(a,b){return a.localeCompare(b,'pt-BR');}).forEach(function(v){
+      var o=document.createElement('option'); o.value=v; o.textContent=v; muni.appendChild(o);
+    });
+    var search=document.getElementById('conSearch'), only=document.getElementById('conOnlyPending'), count=document.getElementById('conCount');
+    var tbody=document.querySelector('#conTable tbody');
+    function money2(n){ return n==null ? '—' : Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+    function sitPill(s){
+      var cls='good';
+      if (/^Vencido/.test(s)) cls='critical';
+      else if (/Vence em/.test(s)) cls='warning';
+      else if (/Verificar/.test(s)) cls='warning';
+      else if (/indeterminado/i.test(s)) cls='neutral';
+      return '<span class="pill '+cls+'">'+esc(s)+'</span>';
+    }
+    function apply(){
+      var q=search.value.trim().toLowerCase(), m=muni.value, p=only.checked;
+      var f=rows.filter(function(r){
+        if (m && r.municipio!==m) return false;
+        if (p && !r.enviarContrato) return false;
+        return !q || (r.escola+' '+r.municipio).toLowerCase().indexOf(q)!==-1;
+      }).sort(function(a,b){ return a.municipio.localeCompare(b.municipio,'pt-BR') || a.escola.localeCompare(b.escola,'pt-BR'); });
+      tbody.innerHTML = f.length ? f.map(function(r){
+        var env = r.enviarContrato ? ' <span class="pill orange">Enviar contrato atualizado</span>' : '';
+        return '<tr'+(r.enviarContrato?' class="row-enviar"':'')+'><td>'+esc(r.escola)+env+'</td><td class="muted">'+esc(r.municipio)+'</td><td class="num">'+money2(r.valor)+'</td><td>'+esc(r.vigencia)+'</td><td>'+esc(r.velocidade)+'</td><td>'+esc(r.tipo)+'</td><td>'+sitPill(r.situacao)+'</td></tr>';
+      }).join('') : '<tr class="empty-row"><td colspan="7">Nenhum resultado encontrado.</td></tr>';
+      count.textContent = f.length+' de '+rows.length+' registros';
+    }
+    search.addEventListener('input',apply); muni.addEventListener('change',apply); only.addEventListener('change',apply);
+    apply();
   })();
 
   /* ---------- SEGURANÇA ---------- */
