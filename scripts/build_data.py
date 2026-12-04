@@ -272,6 +272,8 @@ def build(sheet_id):
             "mobiliario": clean(r[4] if len(r) > 4 else ""),
             "drive": clean(r[5] if len(r) > 5 else ""),
             "inservivel": clean(r[6] if len(r) > 6 else ""),
+            # Coluna J de raw_inventarios = "Processo NFs 2026" (SIGADOC)
+            "nfProcesso": (lambda v: v if "seduc" in v.lower() else "")(clean(r[9] if len(r) > 9 else "")),
         })
     nf_col = col(inv_rows, 3)
     mob_col = col(inv_rows, 4)
