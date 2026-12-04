@@ -465,7 +465,7 @@ tr.row-enviar:hover td{background:rgba(242,140,40,.2)}
   <div class="wrap">
     <div class="eyebrow"><span class="dot"></span>Internet nas escolas</div>
     <h2>Conectividade</h2>
-    <p class="intro">Contratos de internet das unidades escolares: porte da unidade (parâmetro do repasse financeiro), valor mensal pago, vigência e velocidade de download. A situação é recalculada automaticamente a partir da data de vigência.</p>
+    <p class="intro">Contratos de internet das unidades escolares: porte da unidade (parâmetro do repasse financeiro), valor mensal pago, vigência e velocidade de download e tipo do link. A situação é recalculada automaticamente a partir da data de vigência.</p>
     <div class="callout"><strong>Atenção, gestores:</strong> as escolas destacadas em laranja precisam enviar à COIPT/DRE Sinop, pelo e-mail <a href="mailto:snp.coipt@edu.mt.gov.br">snp.coipt@edu.mt.gov.br</a>, o contrato de internet vigente ou o termo aditivo de prorrogação — o documento que consta conosco está vencido, incompleto ou sem informações essenciais (vigência, velocidade ou tipo do link).</div>
     <div class="strip" id="conKpis"></div>
     <div class="toolbar">
@@ -476,7 +476,7 @@ tr.row-enviar:hover td{background:rgba(242,140,40,.2)}
     </div>
     <div class="table-scroll">
       <table id="conTable">
-        <thead><tr><th>Unidade</th><th>Município</th><th>Porte</th><th>Valor mensal pago</th><th>Vigência final</th><th>Velocidade</th><th>Situação</th></tr></thead>
+        <thead><tr><th>Unidade</th><th>Município</th><th>Porte</th><th>Valor mensal</th><th>Vigência</th><th>Velocidade / Link</th><th>Situação</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -485,7 +485,6 @@ tr.row-enviar:hover td{background:rgba(242,140,40,.2)}
 
 <section class="block" id="seguranca">
   <div class="wrap">
-    <div class="eyebrow"><span class="dot"></span>Vigia + MT</div>
     <div class="sec-head">
       <h2>Segurança</h2>
       <a class="vigia-link" href="https://vms.vigiamaismt.com.br/vms-web/login" target="_blank" rel="noopener noreferrer" title="Acessar o sistema Vigia Mais MT (abre em nova aba)" aria-label="Acessar o sistema Vigia Mais MT (abre em nova aba)">
@@ -816,6 +815,19 @@ tr.row-enviar:hover td{background:rgba(242,140,40,.2)}
     var search=document.getElementById('conSearch'), only=document.getElementById('conOnlyPending'), count=document.getElementById('conCount');
     var tbody=document.querySelector('#conTable tbody');
     function money2(n){ return n==null ? '—' : Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+    // Vigência em mm/aa (ex.: 06/27); textos como "Indeterminado" ficam como estão.
+    function vigMesAno(r){
+      if (r.vigenciaISO){ var p=r.vigenciaISO.split('-'); return p[1]+'/'+p[0].slice(2); }
+      return esc(r.vigencia || 'Não informado');
+    }
+    // Velocidade e tipo do link na mesma coluna (ex.: 100 Mbps / Fibra óptica).
+    function velLink(r){
+      var ni = /^não informado$/i;
+      var v = r.velocidade && !ni.test(r.velocidade) ? r.velocidade : '';
+      var t = r.tipo && !ni.test(r.tipo) ? r.tipo : '';
+      if (v && t) return esc(v)+' / '+esc(t);
+      return esc(v || t || 'Não informado');
+    }
     function sitPill(s){
       var cls='good';
       if (/^Vencido/.test(s)) cls='critical';
@@ -833,7 +845,7 @@ tr.row-enviar:hover td{background:rgba(242,140,40,.2)}
       }).sort(function(a,b){ return a.municipio.localeCompare(b.municipio,'pt-BR') || a.escola.localeCompare(b.escola,'pt-BR'); });
       tbody.innerHTML = f.length ? f.map(function(r){
         var env = r.enviarContrato ? ' <span class="pill orange">Enviar contrato atualizado</span>' : '';
-        return '<tr'+(r.enviarContrato?' class="row-enviar"':'')+'><td>'+esc(r.escola)+env+'</td><td class="muted">'+esc(r.municipio)+'</td><td>'+(r.porte?esc(r.porte):'<span class="muted">—</span>')+'</td><td class="num">'+money2(r.valor)+'</td><td>'+esc(r.vigencia)+'</td><td>'+esc(r.velocidade)+'</td><td>'+sitPill(r.situacao)+'</td></tr>';
+        return '<tr'+(r.enviarContrato?' class="row-enviar"':'')+'><td>'+esc(r.escola)+env+'</td><td class="muted">'+esc(r.municipio)+'</td><td>'+(r.porte?esc(r.porte):'<span class="muted">—</span>')+'</td><td class="num">'+money2(r.valor)+'</td><td>'+vigMesAno(r)+'</td><td>'+velLink(r)+'</td><td>'+sitPill(r.situacao)+'</td></tr>';
       }).join('') : '<tr class="empty-row"><td colspan="7">Nenhum resultado encontrado.</td></tr>';
       count.textContent = f.length+' de '+rows.length+' registros';
     }
