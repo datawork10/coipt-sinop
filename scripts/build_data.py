@@ -148,6 +148,71 @@ def contains(value, needle):
     return needle.lower() in (value or "").lower()
 
 
+# ---------- Conectividade (contratos de internet das escolas) ----------
+# Aba "raw_conectividade": Município | Escola | COD. UE | Valor Mensal (R$) |
+# Vigência Final | Velocidade (download) | Tipo do link | Situação | Enviar contrato atualizado
+# A situação é recalculada a cada execução a partir da vigência (quando é uma
+# data), para o painel não ficar preso à data em que a planilha foi montada.
+def _valor(v):
+    # Aceita "1.999,98", "1999,98", "R$ 1.999,98" e "1999.98".
+    v = clean(v).replace("R$", "").replace(" ", "")
+    if not v:
+        return None
+    if "," in v:
+        v = v.replace(".", "").replace(",", ".")
+    try:
+        return float(v)
+    except ValueError:
+        return None
+
+
+def build_conectividade(sheet_id, hoje=None):
+    try:
+        _, rows = fetch_sheet(sheet_id, "raw_conectividade")
+    except Exception as e:  # aba ausente ou inacessível não derruba o painel
+        print(f"Aviso: raw_conectividade não lida ({e})", file=sys.stderr)
+        return [], []
+    hoje = hoje or datetime.utcnow() - timedelta(hours=4)
+    hoje = hoje.replace(hour=0, minute=0, second=0, microsecond=0)
+    out = []
+    for r in rows:
+        r = [clean(c) for c in r] + [""] * 9
+        mun, escola, cod, valor, vig, vel, tipo, sit, enviar = r[:9]
+        if not escola:
+            continue
+        d = to_date(vig)
+        dias = (d - hoje).days if d else None
+        if d is None:
+            situacao = sit or "Verificar"
+        elif dias < 0:
+            situacao = "Vencido – renovação automática prevista" if "renova" in sit.lower() else "Vencido"
+        elif dias <= 60:
+            situacao = "Vence em até 60 dias"
+        else:
+            situacao = "Vigente"
+        precisa = enviar.lower().startswith("s") or situacao.startswith("Vencido")
+        out.append({
+            "municipio": fix_municipio(mun),
+            "escola": escola,
+            "valor": _valor(valor),
+            "vigencia": d.strftime("%d/%m/%Y") if d else (vig or "Não informado"),
+            "vigenciaISO": d.strftime("%Y-%m-%d") if d else None,
+            "velocidade": vel or "Não informado",
+            "tipo": tipo or "Não informado",
+            "situacao": situacao,
+            "enviarContrato": precisa,
+        })
+    total = len(out)
+    kpis = [
+        {"indicador": "Contratos de internet monitorados", "valor": total, "unidade": "un"},
+        {"indicador": "Valor mensal total dos contratos", "valor": round(sum(c["valor"] or 0 for c in out)), "unidade": "R$"},
+        {"indicador": "Contratos vencidos", "valor": sum(1 for c in out if c["situacao"].startswith("Vencido")), "unidade": "un"},
+        {"indicador": "Vencem em até 60 dias", "valor": sum(1 for c in out if c["situacao"] == "Vence em até 60 dias"), "unidade": "un"},
+        {"indicador": "Escolas que devem enviar contrato atualizado", "valor": sum(1 for c in out if c["enviarContrato"]), "unidade": "un"},
+    ]
+    return out, kpis
+
+
 def build(sheet_id):
     # ---------- raw tabs ----------
     _, conv_rows = fetch_sheet(sheet_id, "raw_convenios")
@@ -159,6 +224,7 @@ def build(sheet_id):
     _, dim_rows = fetch_sheet(sheet_id, "dim_unidades")
     _, org_rows = fetch_sheet(sheet_id, "Organize")
     _, meta_rows = fetch_sheet(sheet_id, "Metadados")
+    conectividade, kpis_conect = build_conectividade(sheet_id)
 
     today = datetime.now()
 
@@ -424,6 +490,7 @@ def build(sheet_id):
             {"indicador": "UEs sem solicitação de manutenção", "valor": tem_manut_nao, "unidade": "un"},
             {"indicador": "UEs com parque de chromebooks", "valor": tem_chromes_sim, "unidade": "un"},
         ],
+        "Conectividade": kpis_conect,
         "Controle": [
             {"indicador": "Convênios atualizados nos últimos 30 dias", "valor": conv_atualizadas_30d, "unidade": "un"},
         ],
@@ -436,6 +503,7 @@ def build(sheet_id):
         "manutencao": manutencao,
         "chromebooks": chromebooks,
         "vigia": vigia,
+        "conectividade": conectividade,
         "escolas": escolas,
         "organize": organize,
         "kpis": kpis,
