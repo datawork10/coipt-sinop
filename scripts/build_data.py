@@ -166,7 +166,24 @@ def _valor(v):
         return None
 
 
+def _portes(sheet_id):
+    # Aba "raw_porte": Cod Lotação | Unidade Escolar | Tipo | Porte | Localidade
+    try:
+        _, rows = fetch_sheet(sheet_id, "raw_porte")
+    except Exception as e:
+        print(f"Aviso: raw_porte não lida ({e})", file=sys.stderr)
+        return {}
+    out = {}
+    for r in rows:
+        r = [clean(c) for c in r] + [""] * 5
+        cod = r[0].replace(".", "").strip()
+        if cod and r[3]:
+            out[cod] = r[3].strip().capitalize()
+    return out
+
+
 def build_conectividade(sheet_id, hoje=None):
+    portes = _portes(sheet_id)
     try:
         _, rows = fetch_sheet(sheet_id, "raw_conectividade")
     except Exception as e:  # aba ausente ou inacessível não derruba o painel
@@ -184,8 +201,8 @@ def build_conectividade(sheet_id, hoje=None):
         dias = (d - hoje).days if d else None
         # Situação digitada que não é das padrão (ex.: "Atendido por contrato
         # SEDUC - Via Direta") é mantida como está, sem recálculo pela data.
-        padrao = ("venc", "vigente", "verificar", "conferir", "")
-        if not sit.lower().startswith(padrao):
+        padrao = ("venc", "vigente", "verificar", "conferir")
+        if sit and not sit.lower().startswith(padrao):
             situacao = sit
         elif d is None:
             situacao = sit or "Verificar"
@@ -199,6 +216,7 @@ def build_conectividade(sheet_id, hoje=None):
         out.append({
             "municipio": fix_municipio(mun),
             "escola": escola,
+            "porte": portes.get(cod.replace(".", "").strip(), ""),
             "valor": _valor(valor),
             "vigencia": d.strftime("%d/%m/%Y") if d else (vig or "Não informado"),
             "vigenciaISO": d.strftime("%Y-%m-%d") if d else None,
