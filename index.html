@@ -283,6 +283,9 @@ footer{padding-block:40px;background:var(--surface-2);border-top:4px solid;borde
 .footer-txt{font-size:.8rem;color:var(--ink-muted);line-height:1.6}
 .footer-txt strong{color:var(--ink)}
 
+.nf-cell{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+.proc{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.78rem;color:var(--ink-muted);white-space:nowrap}
+
 /* ============ CONECTIVIDADE ============ */
 tr.row-enviar td{background:rgba(242,140,40,.13)}
 tr.row-enviar td:first-child{box-shadow:inset 4px 0 0 #F28C28}
@@ -748,10 +751,12 @@ tr.row-enviar:hover td{background:rgba(242,140,40,.2)}
 
     makeTable({
       rows: DATA.inventario, table:'#invTable', search:'invSearch', filterSelect:'invMuniFilter', filterField:'municipio',
-      count:'invCount', searchFields:['escola','municipio'], cols:5,
+      count:'invCount', searchFields:['escola','municipio','nfProcesso'], cols:5,
       sortBy: function(a,b){ return a.municipio.localeCompare(b.municipio,'pt-BR') || a.escola.localeCompare(b.escola,'pt-BR'); },
       rowHtml: function(r){
-        return '<tr><td>'+esc(r.escola)+'</td><td class="muted">'+esc(r.municipio)+'</td><td>'+nfPill(r.nf)+'</td><td>'+statusPill(r.mobiliario)+'</td><td>'+statusPill(r.inservivel)+'</td></tr>';
+        var proc = r.nfProcesso ? ' <span class="proc">'+esc(r.nfProcesso)+'</span>' : '';
+        var inserv = r.inservivel ? statusPill(r.inservivel) : '<span class="muted">—</span>';
+        return '<tr><td>'+esc(r.escola)+'</td><td class="muted">'+esc(r.municipio)+'</td><td><span class="nf-cell">'+nfPill(r.nf)+proc+'</span></td><td>'+statusPill(r.mobiliario)+'</td><td>'+inserv+'</td></tr>';
       }
     });
   })();
