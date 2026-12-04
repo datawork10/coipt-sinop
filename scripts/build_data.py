@@ -182,7 +182,12 @@ def build_conectividade(sheet_id, hoje=None):
             continue
         d = to_date(vig)
         dias = (d - hoje).days if d else None
-        if d is None:
+        # Situação digitada que não é das padrão (ex.: "Atendido por contrato
+        # SEDUC - Via Direta") é mantida como está, sem recálculo pela data.
+        padrao = ("venc", "vigente", "verificar", "conferir", "")
+        if not sit.lower().startswith(padrao):
+            situacao = sit
+        elif d is None:
             situacao = sit or "Verificar"
         elif dias < 0:
             situacao = "Vencido – renovação automática prevista" if "renova" in sit.lower() else "Vencido"
