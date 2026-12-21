@@ -343,7 +343,7 @@ def build(sheet_id):
         # começa com "locação". "Processo de locação iniciado" também contém a
         # palavra, mas começa com "Processo" — é etapa de instrução, não contrato
         # ativo, e "Energia - setembro" é outro tipo de pagamento.
-        is_locacao_ativa = _norm(tipo).startswith("locacao")
+        is_locacao_ativa = _norm(tipo).startswith("LOCACAO")
         if vig and vig > today and is_locacao_ativa:
             contratos_ativos += 1
             if vig <= today + timedelta(days=90):
