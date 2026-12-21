@@ -113,6 +113,13 @@ def to_num(v, default=0.0):
     return n / 100 if is_percent else n
 
 
+def _norm(v):
+    """Maiúsculas sem acento e sem espaços repetidos, para comparar nomes/status."""
+    t = unicodedata.normalize("NFD", str(v or "").upper())
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    return re.sub(r"\s+", " ", t).strip()
+
+
 def to_date(v):
     if not v:
         return None
@@ -332,11 +339,11 @@ def build(sheet_id):
     for r in loc_rows:
         vig = to_date(clean(r[3]) if len(r) > 3 else "")
         tipo = clean(r[5] if len(r) > 5 else "")
-        # Igualdade exata com "Locação" (não "contém"): "Processo de locação
-        # iniciado" também contém a palavra "locação", mas é uma etapa de
-        # instrução, não um contrato ativo — contar por substring inflava
-        # "Contratos de locação ativos" ao somar esse registro junto.
-        is_locacao_ativa = tipo.strip().lower() == "locação" or tipo.strip().lower() == "locacao"
+        # O tipo agora vem com o mês ("Locação - novembro"), então a regra é:
+        # começa com "locação". "Processo de locação iniciado" também contém a
+        # palavra, mas começa com "Processo" — é etapa de instrução, não contrato
+        # ativo, e "Energia - setembro" é outro tipo de pagamento.
+        is_locacao_ativa = _norm(tipo).startswith("locacao")
         if vig and vig > today and is_locacao_ativa:
             contratos_ativos += 1
             if vig <= today + timedelta(days=90):
@@ -374,6 +381,9 @@ def build(sheet_id):
             b["analisado"] += 1
             analis += 1
             valor_analisado += valor
+    datas_manut = [d for d in (to_date(clean(r[2] if len(r) > 2 else "")) for r in manut_rows) if d]
+    periodo_manut = ({"inicio": min(datas_manut).strftime("%Y-%m-%d"), "fim": max(datas_manut).strftime("%Y-%m-%d")}
+                     if datas_manut else None)
     manutencao = [{"escola": k, **v} for k, v in manut_by_escola.items()]
     manutencao.sort(key=lambda x: -x["total"])
     unidades_atendidas = len(manut_by_escola)
@@ -431,13 +441,16 @@ def build(sheet_id):
         tem_manut = clean(r[6] if len(r) > 6 else "")
         tem_chromes = clean(r[7] if len(r) > 7 else "")
         tem_vigia = clean(r[8] if len(r) > 8 else "")
-        if tem_manut.upper() == "NAO":
-            tem_manut_nao += 1
         if tem_chromes.upper() == "SIM":
             tem_chromes_sim += 1
         if tem_vigia.upper() == "NAO":
             tem_vigia_nao += 1
     unidades_escolares = len(escolas)
+    # UEs sem solicitação = total de UEs menos as unidades que aparecem em
+    # raw_manut ("Unidades atendidas"). A coluna tem_manut da dim_unidades é
+    # digitada à mão e fica desatualizada; nomes repetidos (ex.: três "André
+    # Antonio Maggi") também impedem casar escola a escola com segurança.
+    tem_manut_nao = max(0, unidades_escolares - unidades_atendidas)
 
     # ---------- Organize / Metadados ----------
     organize = []
@@ -532,6 +545,7 @@ def build(sheet_id):
         "escolas": escolas,
         "organize": organize,
         "kpis": kpis,
+        "periodoManutencao": periodo_manut,
         "atualizacao": datetime.utcnow().isoformat(sep=" ", timespec="milliseconds"),
     }
 

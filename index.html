@@ -400,7 +400,7 @@ tr.row-enviar:hover td{background:rgba(242,140,40,.2)}
   <div class="wrap">
     <div class="eyebrow"><span class="dot"></span>Reparos e pequenos serviços</div>
     <h2>Manutenção</h2>
-    <p class="intro">Solicitações de manutenção corretiva avaliadas pela equipe de engenharia entre janeiro e novembro de 2026 (data de referência: 23/11/2026).</p>
+    <p class="intro" id="manutIntro">Solicitações de manutenção corretiva avaliadas pela equipe de engenharia ao longo de 2026.</p>
     <div class="status-legend" id="statusLegend"></div>
     <div class="strip" id="manutKpis"></div>
     <h3 style="font-size:.95rem;margin-top:8px">Unidades com mais solicitações</h3>
@@ -893,6 +893,17 @@ tr.row-enviar:hover td{background:rgba(242,140,40,.2)}
     tbody.innerHTML = DATA.locacao.map(function(r){
       return '<tr><td>'+esc(r.escola)+'</td><td class="muted">'+esc(r.municipio)+'</td><td class="muted">'+esc(r.processo)+'</td><td>'+esc(r.vigencia)+'</td><td class="muted">'+esc(r.ultimoPagamento)+'</td><td><span class="pill neutral">'+esc(r.tipo)+'</span></td></tr>';
     }).join('');
+  })();
+
+  /* ---------- período dos dados de manutenção (vem do data.json) ---------- */
+  (function(){
+    var p = DATA.periodoManutencao, el = document.getElementById('manutIntro');
+    if(!p || !el) return;
+    var meses = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+    var a = p.inicio.split('-'), b = p.fim.split('-');
+    var ref = b[2]+'/'+b[1]+'/'+b[0];
+    var per = (a[0]===b[0]) ? ('entre '+meses[+a[1]-1]+' e '+meses[+b[1]-1]+' de '+b[0]) : ('entre '+meses[+a[1]-1]+' de '+a[0]+' e '+meses[+b[1]-1]+' de '+b[0]);
+    el.textContent = 'Solicitações de manutenção corretiva avaliadas pela equipe de engenharia ' + per + ' (data de referência: ' + ref + ').';
   })();
 
   /* ---------- COBERTURA ---------- */
